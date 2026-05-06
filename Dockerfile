@@ -1,10 +1,17 @@
-FROM php:8.4-fpm
+ARG COMPOSER_VERSION="2.8.5"
+
+FROM composer:${COMPOSER_VERSION} AS composer
+
+FROM php:8.5.5-fpm
 
 LABEL maintainer="dl@varme.pw"
 
-ENV TZ=Europe/Moscow
+ENV TZ=Europe/Moscow \
+    LOCALTIME=Europe/Moscow \
+    PHP_MEMORY_LIMIT=256M \
+    XDEBUG=off \
+    XDEBUG_PORT=9003
 
-ARG COMPOSER_VERSION="2.8.5"
 ARG UID=1000
 ARG GID=1000
 
@@ -23,7 +30,6 @@ RUN  IPE_GD_WITHOUTAVIF=1 IPE_ICU_EN_ONLY=1 IPE_KEEP_SYSPKG_CACHE=1 install-php-
      intl \
      ldap \
      mysqli \
-     opcache \
      pcntl \
      pdo_mysql \
      pdo_pgsql \
@@ -34,16 +40,15 @@ RUN  IPE_GD_WITHOUTAVIF=1 IPE_ICU_EN_ONLY=1 IPE_KEEP_SYSPKG_CACHE=1 install-php-
      zip
 
 RUN  IPE_ICU_EN_ONLY=1 IPE_DONT_ENABLE=1 install-php-extensions \
-     memcache \
+     websupport-sk/pecl-memcache@ac8e8c521a18aae14c8f2859694536ead304ce97 \
      memcached \
      redis \
      xhprof
 
-RUN install-php-extensions @composer-${COMPOSER_VERSION}
+COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 
-RUN groupadd --gid ${GID} ${GID} && \
-    usermod --non-unique --uid ${UID} www-data && \
-    usermod --gid ${GID} www-data
+RUN groupmod --gid ${GID} www-data && \
+    usermod --non-unique --uid ${UID} --gid ${GID} www-data
 
 RUN mkdir /var/www/.composer && \
     mkdir /var/www/.ssh
